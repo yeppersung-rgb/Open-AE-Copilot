@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenAE Copilot</title>
+    <link rel="stylesheet" href="./src/ui/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <span>OpenAE Copilot</span>
+            </div>
+            <div class="topbar-controls">
+                <select id="providerSelect" title="切换 AI 引擎">
+                    <optgroup label="账号直连（免 API Key）">
+                        <option value="claude-cli">Claude 账号（免 API）</option>
+                        <option value="codex-cli">OpenAI 账号（免 API）</option>
+                        <option value="gemini-cli">Gemini 账号（免 API）</option>
+                    </optgroup>
+                    <optgroup label="API Key 接口">
+                        <option value="openrouter">OpenRouter API</option>
+                        <option value="openai">OpenAI API</option>
+                        <option value="anthropic">Anthropic API</option>
+                        <option value="gemini">Google Gemini API</option>
+                        <option value="custom">自定义兼容接口</option>
+                    </optgroup>
+                </select>
+                <button id="newChatBtn" class="icon-btn" title="新建对话">＋</button>
+                <button id="settingsBtn" class="icon-btn" title="接口与设置">⚙</button>
+            </div>
+        </header>
+
+        <div class="status-bar">
+            <span id="compStatus">AE: 等待连接…</span>
+            <span class="pill" id="mcpStatus" title="内置本地 MCP Server">
+                <span class="pill-dot" id="mcpDot"></span>
+                <span id="mcpLabel">MCP</span>
+            </span>
+        </div>
+
+        <main class="chat-area" id="chatArea">
+            <div class="welcome" id="welcomeBox">
+                <h2>OpenAE Copilot</h2>
+                <p>开源免费、免登录的 After Effects AI 副驾驶。<br/>点击右上角 ⚙ 配置你自己的 API Key 或本地 CLI 即可开始。</p>
+                <div class="quick-chips">
+                    <button class="chip" data-prompt="请先初始化会话并分析我当前打开的 AE 合成结构。">🔍 分析当前合成</button>
+                    <button class="chip" data-prompt="请渲染当前合成的预览帧，帮我看看画面构图和排版有没有可以优化的地方。">🖼 预览并诊断画面</button>
+                    <button class="chip" data-prompt="请在当前合成创建一个名为 Control Rig 的总控空对象，包含主色调、动画速度、缩放倍数和开关控制。">🎛 创建总控 Rig</button>
+                    <button class="chip" data-prompt="请列出内置的动态字幕预设，并在当前时间点帮我添加一条 Pop 风格的测试字幕。">💬 添加动态字幕</button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="composer">
+            <div id="attachmentBar" class="attachment-bar hidden"></div>
+            <textarea id="promptInput" placeholder="告诉 AI 你想在 AE 里做什么…（支持直接拖拽或 Ctrl+V 粘贴任意参考文件/截图）"></textarea>
+            <div class="composer-actions">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;margin-right:8px;">
+                    <input type="file" id="fileInput" multiple class="hidden" />
+                    <button id="attachBtn" class="icon-btn" title="添加参考文件（支持所有文件类型，也可直接拖拽或 Ctrl+V 粘贴）">📎 文件</button>
+                    <select id="modelSelect" title="直接切换当前模型" style="max-width:195px;text-overflow:ellipsis;"></select>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <button id="stopBtn" class="danger hidden">停止</button>
+                    <button id="sendBtn" class="primary">发送</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="dropOverlay" class="drop-overlay hidden">
+        <div class="drop-overlay-icon">📎</div>
+        <div class="drop-overlay-title">释放鼠标添加参考文件</div>
+        <div class="drop-overlay-desc">支持所有文件类型（图片、视频、音频、字幕、脚本、预设 .ffx、工程 .aep、PSD/AI、PDF 等）</div>
+    </div>
+
+    <!-- Script Confirmation Modal -->
+    <div class="modal-backdrop hidden" id="confirmModal">
+        <div class="modal-box">
+            <div class="card-title">确认执行 ExtendScript</div>
+            <div class="card-desc">AI 请求在 After Effects 中运行以下脚本（将在单个撤销组内执行）：</div>
+            <pre id="confirmCode"></pre>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button id="declineScriptBtn">拒绝</button>
+                <button id="approveScriptBtn" class="primary">允许执行</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./src/ui/app.js"></script>
+</body>
+</html>

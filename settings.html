@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenAE Copilot — 账号与接口设置</title>
+    <link rel="stylesheet" href="./src/ui/styles.css" />
+</head>
+<body>
+    <div class="settings-shell">
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="accounts">账号免 API 登录</button>
+            <button class="tab-btn" data-tab="api">API Key 接口</button>
+            <button class="tab-btn" data-tab="media">媒体与工具</button>
+            <button class="tab-btn" data-tab="mcp">本地 MCP</button>
+            <button class="tab-btn" data-tab="general">通用与安全</button>
+        </nav>
+
+        <div class="settings-body">
+            <!-- Tab 1: Account Login (No API Key Needed!) -->
+            <section class="tab-panel active" id="tab-accounts">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">当前默认使用的 AI 引擎</div>
+                            <div class="card-desc">无需注册插件账号！直接登录你自己的 Claude / ChatGPT / Google 账号即可免 API Key 使用，也可随时切换到 API Key 接口。</div>
+                        </div>
+                        <select id="activeProvider" style="min-width:190px;">
+                            <optgroup label="账号直连（免 API Key）">
+                                <option value="claude-cli">Claude 账号（免 API）</option>
+                                <option value="codex-cli">OpenAI 账号（免 API）</option>
+                                <option value="gemini-cli">Gemini 账号（免 API）</option>
+                            </optgroup>
+                            <optgroup label="API Key 接口">
+                                <option value="openrouter">OpenRouter API</option>
+                                <option value="openai">OpenAI API</option>
+                                <option value="anthropic">Anthropic Claude API</option>
+                                <option value="gemini">Google Gemini API</option>
+                                <option value="custom">自定义 OpenAI 兼容接口</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Claude Account -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Claude 账号登录（免 API Key）</div>
+                            <div class="card-desc">使用你的 Claude Pro / Max 订阅账号，通过官方 Claude Code CLI 浏览器授权登录</div>
+                        </div>
+                        <span class="pill" id="badge_claude-cli"><span class="pill-dot" id="dot_claude-cli"></span><span id="txt_claude-cli">检测中…</span></span>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="cli-install-btn" data-cli="claude-cli">一键安装</button>
+                        <button class="cli-login-btn primary" data-cli="claude-cli">登录 Claude 账号</button>
+                        <button class="cli-use-btn" data-cli="claude-cli">设为默认</button>
+                        <button class="cli-refresh-btn" data-cli="claude-cli">刷新状态</button>
+                        <button class="cli-logout-btn" data-cli="claude-cli">退出登录</button>
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <label>选择模型</label>
+                            <select class="model-select" data-provider="claude-cli" id="select_model_claude-cli"></select>
+                            <input type="text" class="hidden" id="custom_model_claude-cli" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>CLI 命令路径（默认 claude）</label>
+                            <input type="text" id="claudeCli_binaryPath" placeholder="claude" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- OpenAI / ChatGPT Account -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">OpenAI / ChatGPT 账号登录（免 API Key）</div>
+                            <div class="card-desc">使用你的 ChatGPT Plus / Pro 订阅账号，通过官方 OpenAI Codex CLI 浏览器授权登录</div>
+                        </div>
+                        <span class="pill" id="badge_codex-cli"><span class="pill-dot" id="dot_codex-cli"></span><span id="txt_codex-cli">检测中…</span></span>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="cli-install-btn" data-cli="codex-cli">一键安装</button>
+                        <button class="cli-login-btn primary" data-cli="codex-cli">登录 OpenAI 账号</button>
+                        <button class="cli-use-btn" data-cli="codex-cli">设为默认</button>
+                        <button class="cli-refresh-btn" data-cli="codex-cli">刷新状态</button>
+                        <button class="cli-logout-btn" data-cli="codex-cli">退出登录</button>
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <label>选择模型</label>
+                            <select class="model-select" data-provider="codex-cli" id="select_model_codex-cli"></select>
+                            <input type="text" class="hidden" id="custom_model_codex-cli" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>CLI 命令路径（默认 codex）</label>
+                            <input type="text" id="codexCli_binaryPath" placeholder="codex" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Google Gemini Account (Antigravity CLI) -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Google Gemini 账号登录（免 API Key）</div>
+                            <div class="card-desc">使用你的 Google 账号（支持个人免费额度 / AI Pro / AI Ultra），通过官方 Antigravity CLI (`agy`) 浏览器授权登录</div>
+                        </div>
+                        <span class="pill" id="badge_gemini-cli"><span class="pill-dot" id="dot_gemini-cli"></span><span id="txt_gemini-cli">检测中…</span></span>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="cli-install-btn" data-cli="gemini-cli">一键安装 agy</button>
+                        <button class="cli-login-btn primary" data-cli="gemini-cli">登录 Google 账号</button>
+                        <button class="cli-use-btn" data-cli="gemini-cli">设为默认</button>
+                        <button class="cli-refresh-btn" data-cli="gemini-cli">刷新状态</button>
+                        <button class="cli-logout-btn" data-cli="gemini-cli">退出登录</button>
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="gemini-cli" style="padding:1px 6px;font-size:11px;">↻ 刷新列表</button>
+                            </div>
+                            <select class="model-select" data-provider="gemini-cli" id="select_model_gemini-cli"></select>
+                            <input type="text" class="hidden" id="custom_model_gemini-cli" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>CLI 命令路径（默认 agy）</label>
+                            <input type="text" id="geminiCli_binaryPath" placeholder="agy" />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 2: API Key Providers -->
+            <section class="tab-panel" id="tab-api">
+                <!-- OpenRouter -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">OpenRouter</div>
+                            <div class="card-desc">一个 Key 调用 Claude / GPT / Gemini / Grok 等全部模型</div>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cli-use-btn" data-cli="openrouter">设为默认</button>
+                            <button class="test-btn" data-provider="openrouter">测试连接</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>API Key</label>
+                        <input type="password" id="openrouter_apiKey" placeholder="sk-or-v1-..." />
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="openrouter" style="padding:1px 6px;font-size:11px;">↻ 拉取全部模型</button>
+                            </div>
+                            <select class="model-select" data-provider="openrouter" id="select_model_openrouter"></select>
+                            <input type="text" class="hidden" id="custom_model_openrouter" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>Base URL</label>
+                            <input type="text" id="openrouter_baseUrl" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- OpenAI -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">OpenAI API</div>
+                            <div class="card-desc">官方 OpenAI API（也支持 Whisper 语音转字幕与 GPT 生图）</div>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cli-use-btn" data-cli="openai">设为默认</button>
+                            <button class="test-btn" data-provider="openai">测试连接</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>API Key</label>
+                        <input type="password" id="openai_apiKey" placeholder="sk-..." />
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="openai" style="padding:1px 6px;font-size:11px;">↻ 拉取最新模型</button>
+                            </div>
+                            <select class="model-select" data-provider="openai" id="select_model_openai"></select>
+                            <input type="text" class="hidden" id="custom_model_openai" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>Base URL</label>
+                            <input type="text" id="openai_baseUrl" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Anthropic -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Anthropic (Claude) API</div>
+                            <div class="card-desc">官方 Claude Messages API</div>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cli-use-btn" data-cli="anthropic">设为默认</button>
+                            <button class="test-btn" data-provider="anthropic">测试连接</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>API Key</label>
+                        <input type="password" id="anthropic_apiKey" placeholder="sk-ant-..." />
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="anthropic" style="padding:1px 6px;font-size:11px;">↻ 拉取最新模型</button>
+                            </div>
+                            <select class="model-select" data-provider="anthropic" id="select_model_anthropic"></select>
+                            <input type="text" class="hidden" id="custom_model_anthropic" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>Base URL</label>
+                            <input type="text" id="anthropic_baseUrl" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gemini -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Google Gemini API</div>
+                            <div class="card-desc">Google AI Studio / Gemini API Key</div>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cli-use-btn" data-cli="gemini">设为默认</button>
+                            <button class="test-btn" data-provider="gemini">测试连接</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>API Key</label>
+                        <input type="password" id="gemini_apiKey" placeholder="AIza..." />
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="gemini" style="padding:1px 6px;font-size:11px;">↻ 拉取最新模型</button>
+                            </div>
+                            <select class="model-select" data-provider="gemini" id="select_model_gemini"></select>
+                            <input type="text" class="hidden" id="custom_model_gemini" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>Base URL</label>
+                            <input type="text" id="gemini_baseUrl" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom OpenAI Compatible -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">自定义 OpenAI 兼容接口</div>
+                            <div class="card-desc">适用于 DeepSeek、硅基流动、OneAPI 中转站或本地 Ollama / LM Studio</div>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cli-use-btn" data-cli="custom">设为默认</button>
+                            <button class="test-btn" data-provider="custom">测试连接</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>API Key（本地 Ollama 可留空）</label>
+                        <input type="password" id="custom_apiKey" placeholder="可选" />
+                    </div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <label>选择模型</label>
+                                <button class="fetch-models-btn" data-provider="custom" style="padding:1px 6px;font-size:11px;">↻ 从接口拉取模型</button>
+                            </div>
+                            <select class="model-select" data-provider="custom" id="select_model_custom"></select>
+                            <input type="text" class="hidden" id="custom_model_custom" placeholder="输入自定义模型 ID…" />
+                        </div>
+                        <div class="field">
+                            <label>Base URL</label>
+                            <input type="text" id="custom_baseUrl" placeholder="http://127.0.0.1:11434/v1" />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 3: Media & Tool APIs -->
+            <section class="tab-panel" id="tab-media">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">ElevenLabs（语音转文字 / 逐词字幕）</div>
+                            <div class="card-desc">用于 `transcribe_audio` 工具提取精准逐词时间戳（未配置时自动回退到 OpenAI Whisper）。</div>
+                        </div>
+                        <button class="media-test-btn" data-media="elevenlabs">测试 Key</button>
+                    </div>
+                    <div class="field">
+                        <label>ElevenLabs API Key</label>
+                        <input type="password" id="media_elevenLabsApiKey" placeholder="sk_..." />
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">免费商用素材库（Pexels &amp; Pixabay）</div>
+                    <div class="card-desc">配置后 AI 可通过 `stock_media` 工具搜索视频/图片素材并直接导入 AE 工程。</div>
+                    <div class="field">
+                        <div class="row" style="justify-content:space-between;">
+                            <label>Pexels API Key</label>
+                            <button class="media-test-btn" data-media="pexels" style="flex:0 0 auto;padding:2px 8px;">测试 Pexels</button>
+                        </div>
+                        <input type="password" id="media_pexelsApiKey" placeholder="在 pexels.com/api 免费申请" />
+                    </div>
+                    <div class="field">
+                        <div class="row" style="justify-content:space-between;">
+                            <label>Pixabay API Key</label>
+                            <button class="media-test-btn" data-media="pixabay" style="flex:0 0 auto;padding:2px 8px;">测试 Pixabay</button>
+                        </div>
+                        <input type="password" id="media_pixabayApiKey" placeholder="在 pixabay.com/api/docs 免费申请" />
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">AI 图像生成（`generate_image`）</div>
+                    <div class="card-desc">让 AI 直接生成背景图/贴图素材并导入当前合成。</div>
+                    <div class="row" style="align-items:flex-start;">
+                        <div class="field">
+                            <label>生图服务商</label>
+                            <select id="media_imageGenProvider">
+                                <option value="openrouter">OpenRouter</option>
+                                <option value="openai">OpenAI Images</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>选择生图模型</label>
+                            <select id="select_imageGenModel"></select>
+                            <input type="text" class="hidden" id="custom_imageGenModel" placeholder="输入自定义生图模型 ID…" />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 4: MCP Server -->
+            <section class="tab-panel" id="tab-mcp">
+                <div class="card">
+                    <div class="card-title">内置本地 MCP Server</div>
+                    <div class="card-desc">开启后，面板会在本机启动标准 MCP 服务，供 Claude / OpenAI / Gemini 账号免 API 模式调用，也可让外部客户端（Cursor、Antigravity、Claude Desktop 等）直接操控 AE。</div>
+                    <div class="row">
+                        <div class="field">
+                            <label>启用状态</label>
+                            <select id="mcp_enabled">
+                                <option value="true">开启（推荐）</option>
+                                <option value="false">关闭</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>监听端口（仅 127.0.0.1 本机访问）</label>
+                            <input type="number" id="mcp_port" min="1024" max="65535" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>外部 MCP 客户端配置示例（复制即可使用）</label>
+                        <textarea id="mcpConfigPreview" rows="6" readonly style="font-family:var(--font-mono);font-size:11.5px;"></textarea>
+                    </div>
+                    <div>
+                        <button id="copyMcpBtn">复制 MCP 配置 JSON</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 5: General & Security -->
+            <section class="tab-panel" id="tab-general">
+                <div class="card">
+                    <div class="card-title">脚本执行安全模式</div>
+                    <div class="field">
+                        <label>当 AI 调用 `run_extendscript` 修改工程时</label>
+                        <select id="general_securityMode">
+                            <option value="auto">自动执行（所有操作都在单个 Undo 撤销组内，可 Ctrl+Z 一键撤回）</option>
+                            <option value="confirm_scripts">每次执行前弹窗让我确认代码</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">语言与自定义系统指令</div>
+                    <div class="field">
+                        <label>首选回复语言</label>
+                        <select id="general_language">
+                            <option value="zh">简体中文</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>自定义指令（每次对话都会附加给 AI，例如常用分辨率、命名规范、配色偏好）</label>
+                        <textarea id="general_customInstructions" rows="5" placeholder="例如：默认使用 1920x1080 30fps，新建图层统一用英文命名，所有关键帧默认加 Easy Ease…"></textarea>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="settings-footer">
+            <span id="statusMsg" class="hint">配置保存在本地 ~/.openae-copilot/settings.json</span>
+            <div style="display:flex;gap:8px;">
+                <button id="closeBtn">关闭</button>
+                <button id="saveBtn" class="primary">保存设置</button>
+            </div>
+        </footer>
+    </div>
+
+    <script src="./src/ui/settings.js"></script>
+</body>
+</html>

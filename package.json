@@ -1,0 +1,9 @@
+{
+  "name": "open-ae-copilot",
+  "version": "1.0.0",
+  "description": "Open-source, login-free AI Copilot & MCP Server CEP plugin for Adobe After Effects 2025–2027+",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/verify.test.js"
+  }
+}
