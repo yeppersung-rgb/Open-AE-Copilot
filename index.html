@@ -28,7 +28,8 @@
                         <option value="custom">自定义兼容接口</option>
                     </optgroup>
                 </select>
-                <button id="newChatBtn" class="icon-btn" title="新建对话">＋</button>
+                <button id="newChatBtn" class="icon-btn" title="新建对话（保留历史记录）">＋</button>
+                <button id="historyBtn" class="icon-btn" title="历史对话记录">🕘</button>
                 <button id="settingsBtn" class="icon-btn" title="接口与设置">⚙</button>
             </div>
         </header>
@@ -87,6 +88,28 @@
             <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button id="declineScriptBtn">拒绝</button>
                 <button id="approveScriptBtn" class="primary">允许执行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat History Modal -->
+    <div class="modal-backdrop hidden" id="historyModal">
+        <div class="modal-box history-modal-box">
+            <div class="history-modal-header">
+                <div class="card-title" style="margin:0;">历史对话记录</div>
+                <button id="closeHistoryBtn" class="icon-btn" title="关闭">✕</button>
+            </div>
+            <div class="history-filter-row">
+                <input type="text" id="historySearchInput" placeholder="搜索对话标题或 .aep 工程名…" />
+                <label class="history-filter-check">
+                    <input type="checkbox" id="historyOnlyCurrent" />
+                    <span>仅当前工程</span>
+                </label>
+            </div>
+            <div id="historyList" class="history-list"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+                <button id="historyNewChatBtn">＋ 新建对话</button>
+                <button id="historyCloseFooterBtn" class="primary">关闭</button>
             </div>
         </div>
     </div>

@@ -15,7 +15,14 @@ const cepBridge = cepRequire(path.join(__dirname, 'src', 'bridge', 'cepBridge.js
 const { loadSettings, saveSettings, SETTINGS_FILE } = cepRequire(path.join(__dirname, 'src', 'core', 'settings.js'));
 const { getModelsForProvider } = cepRequire(path.join(__dirname, 'src', 'core', 'models.js'));
 const { createAttachmentFromInput, rehydrateAttachment } = cepRequire(path.join(__dirname, 'src', 'core', 'attachments.js'));
-const { loadChat, saveChat, clearChat } = cepRequire(path.join(__dirname, 'src', 'core', 'chatStore.js'));
+const {
+    createSessionId,
+    listSessions,
+    loadSession,
+    saveSession,
+    deleteSession,
+    loadLatestSessionForProject
+} = cepRequire(path.join(__dirname, 'src', 'core', 'chatStore.js'));
 const mcpServer = cepRequire(path.join(__dirname, 'src', 'core', 'mcpServer.js'));
 const { runAgentTurn, getCliSessions, setCliSessions, resetCliSessions } = cepRequire(path.join(__dirname, 'src', 'core', 'providers.js'));
 
@@ -25,7 +32,15 @@ const promptInput = document.getElementById('promptInput');
 const sendBtn = document.getElementById('sendBtn');
 const stopBtn = document.getElementById('stopBtn');
 const newChatBtn = document.getElementById('newChatBtn');
+const historyBtn = document.getElementById('historyBtn');
 const settingsBtn = document.getElementById('settingsBtn');
+const historyModal = document.getElementById('historyModal');
+const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+const historyCloseFooterBtn = document.getElementById('historyCloseFooterBtn');
+const historyNewChatBtn = document.getElementById('historyNewChatBtn');
+const historySearchInput = document.getElementById('historySearchInput');
+const historyOnlyCurrent = document.getElementById('historyOnlyCurrent');
+const historyList = document.getElementById('historyList');
 const providerSelect = document.getElementById('providerSelect');
 const compStatus = document.getElementById('compStatus');
 const mcpDot = document.getElementById('mcpDot');
@@ -48,12 +63,17 @@ let isBusy = false;
 let dragDepth = 0;
 let uiLog = [];
 let chatProjectKey = '__unsaved__';
+let currentSessionId = createSessionId();
 let chatReady = false;
 let chatLoading = false;
 
 function persistChat() {
-    if (!chatReady) return;
-    saveChat(chatProjectKey, { history, uiLog, cliSessions: getCliSessions() });
+    if (!chatReady || uiLog.length === 0) return;
+    currentSessionId = saveSession(currentSessionId, chatProjectKey, {
+        history,
+        uiLog,
+        cliSessions: getCliSessions()
+    });
 }
 
 function escapeHtml(str) {
@@ -485,63 +505,152 @@ async function syncMcpServer() {
     }
 }
 
+async function applySavedSession(saved) {
+    history = [];
+    uiLog = [];
+    pendingAttachments = [];
+    renderAttachmentBar();
+    chatArea.innerHTML = '';
+    chatArea.appendChild(welcomeBox);
+    welcomeBox.classList.remove('hidden');
+
+    if (!saved || !Array.isArray(saved.uiLog) || saved.uiLog.length === 0) {
+        currentSessionId = createSessionId();
+        setCliSessions({});
+        chatReady = true;
+        return;
+    }
+
+    currentSessionId = saved.id || createSessionId();
+    setCliSessions(saved.cliSessions || {});
+
+    // Re-read thumbnails / base64 / storyboards for the most recent user turns only
+    const attMap = new Map();
+    const userTurnIdx = [];
+    (saved.history || []).forEach((m, i) => { if (m.role === 'user') userTurnIdx.push(i); });
+    const recentSet = new Set(userTurnIdx.slice(-4));
+    for (let i = 0; i < (saved.history || []).length; i++) {
+        const m = saved.history[i];
+        if (!Array.isArray(m.attachments)) continue;
+        for (const a of m.attachments) {
+            attMap.set(a.id, recentSet.has(i) ? await rehydrateAttachment(a) : a);
+        }
+    }
+    const mapAtts = (arr) => (arr || []).map(a => attMap.get(a.id) || a);
+
+    history = (saved.history || []).map(m => (
+        Array.isArray(m.attachments)
+            ? { role: m.role, content: m.content, attachments: mapAtts(m.attachments) }
+            : { role: m.role, content: m.content }
+    ));
+    uiLog = (saved.uiLog || []).map(e => (e.kind === 'user' ? { ...e, attachments: mapAtts(e.attachments) } : e));
+
+    welcomeBox.classList.add('hidden');
+    for (const e of uiLog) {
+        if (e.kind === 'user') {
+            appendMessage('user', e.text, '', e.attachments || []);
+        } else if (e.kind === 'assistant') {
+            appendMessage('assistant', e.text, e.error ? 'error' : '');
+        } else if (e.kind === 'tool') {
+            const card = appendToolCard(e.name, {});
+            card.finishStatic(e.ok !== false, e.summary, e.argsText);
+        }
+    }
+    chatReady = true;
+    scrollToBottom();
+}
+
 async function loadChatForProject(projectKeyPath) {
     if (chatLoading) return;
     chatLoading = true;
     try {
         chatProjectKey = projectKeyPath;
-        history = [];
-        uiLog = [];
-        pendingAttachments = [];
-        renderAttachmentBar();
-        chatArea.innerHTML = '';
-        chatArea.appendChild(welcomeBox);
-        welcomeBox.classList.remove('hidden');
-
-        const saved = loadChat(projectKeyPath);
-        setCliSessions(saved && saved.cliSessions ? saved.cliSessions : {});
-        if (!saved || !Array.isArray(saved.uiLog) || saved.uiLog.length === 0) {
-            chatReady = true;
-            return;
-        }
-
-        // Re-read thumbnails / base64 / storyboards for the most recent user turns only
-        const attMap = new Map();
-        const userTurnIdx = [];
-        (saved.history || []).forEach((m, i) => { if (m.role === 'user') userTurnIdx.push(i); });
-        const recentSet = new Set(userTurnIdx.slice(-4));
-        for (let i = 0; i < (saved.history || []).length; i++) {
-            const m = saved.history[i];
-            if (!Array.isArray(m.attachments)) continue;
-            for (const a of m.attachments) {
-                attMap.set(a.id, recentSet.has(i) ? await rehydrateAttachment(a) : a);
-            }
-        }
-        const mapAtts = (arr) => (arr || []).map(a => attMap.get(a.id) || a);
-
-        history = (saved.history || []).map(m => (
-            Array.isArray(m.attachments)
-                ? { role: m.role, content: m.content, attachments: mapAtts(m.attachments) }
-                : { role: m.role, content: m.content }
-        ));
-        uiLog = (saved.uiLog || []).map(e => (e.kind === 'user' ? { ...e, attachments: mapAtts(e.attachments) } : e));
-
-        welcomeBox.classList.add('hidden');
-        for (const e of uiLog) {
-            if (e.kind === 'user') {
-                appendMessage('user', e.text, '', e.attachments || []);
-            } else if (e.kind === 'assistant') {
-                appendMessage('assistant', e.text, e.error ? 'error' : '');
-            } else if (e.kind === 'tool') {
-                const card = appendToolCard(e.name, {});
-                card.finishStatic(e.ok !== false, e.summary, e.argsText);
-            }
-        }
-        chatReady = true;
-        scrollToBottom();
+        const saved = loadLatestSessionForProject(projectKeyPath);
+        await applySavedSession(saved);
     } finally {
         chatLoading = false;
     }
+}
+
+function startNewConversation() {
+    if (isBusy) return;
+    currentSessionId = createSessionId();
+    history = [];
+    uiLog = [];
+    resetCliSessions();
+    pendingAttachments = [];
+    renderAttachmentBar();
+    chatArea.innerHTML = '';
+    chatArea.appendChild(welcomeBox);
+    welcomeBox.classList.remove('hidden');
+    chatReady = true;
+}
+
+function formatHistoryTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function renderHistoryModalList() {
+    if (!historyList) return;
+    const q = (historySearchInput ? historySearchInput.value : '').trim().toLowerCase();
+    const onlyCur = !!(historyOnlyCurrent && historyOnlyCurrent.checked);
+    const sessions = listSessions(onlyCur ? chatProjectKey : null).filter(s => {
+        if (!q) return true;
+        return s.title.toLowerCase().includes(q) || s.projectName.toLowerCase().includes(q);
+    });
+
+    historyList.innerHTML = '';
+    if (sessions.length === 0) {
+        historyList.innerHTML = '<div class="history-empty">暂无历史对话记录</div>';
+        return;
+    }
+
+    for (const s of sessions) {
+        const row = document.createElement('div');
+        row.className = `history-item${s.id === currentSessionId ? ' active' : ''}`;
+
+        const main = document.createElement('div');
+        main.className = 'history-item-main';
+        const tag = s.id === currentSessionId ? ' [当前]' : '';
+        main.innerHTML =
+            `<div class="history-item-title">${escapeHtml(s.title)}${tag}</div>` +
+            `<div class="history-item-meta">${escapeHtml(s.projectName)} · ${s.messageCount} 条消息 · ${formatHistoryTime(s.updatedAt)}</div>`;
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'history-del-btn';
+        delBtn.textContent = '删除';
+        delBtn.title = '删除此条历史记录';
+        delBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            deleteSession(s.id);
+            if (s.id === currentSessionId) startNewConversation();
+            renderHistoryModalList();
+        });
+
+        row.addEventListener('click', async () => {
+            if (isBusy) return;
+            const loaded = loadSession(s.id);
+            if (loaded) {
+                await applySavedSession(loaded);
+            }
+            historyModal.classList.add('hidden');
+        });
+
+        row.appendChild(main);
+        row.appendChild(delBtn);
+        historyList.appendChild(row);
+    }
+}
+
+function openHistoryModal() {
+    if (isBusy || !historyModal) return;
+    renderHistoryModalList();
+    historyModal.classList.remove('hidden');
+    if (historySearchInput) historySearchInput.focus();
 }
 
 async function refreshCompStatus() {
@@ -718,17 +827,35 @@ promptInput.addEventListener('keydown', (e) => {
 });
 
 newChatBtn.addEventListener('click', () => {
-    if (isBusy) return;
-    history = [];
-    uiLog = [];
-    resetCliSessions();
-    clearChat(chatProjectKey);
-    pendingAttachments = [];
-    renderAttachmentBar();
-    chatArea.innerHTML = '';
-    chatArea.appendChild(welcomeBox);
-    welcomeBox.classList.remove('hidden');
+    startNewConversation();
 });
+
+if (historyBtn) {
+    historyBtn.addEventListener('click', openHistoryModal);
+}
+if (closeHistoryBtn) {
+    closeHistoryBtn.addEventListener('click', () => historyModal.classList.add('hidden'));
+}
+if (historyCloseFooterBtn) {
+    historyCloseFooterBtn.addEventListener('click', () => historyModal.classList.add('hidden'));
+}
+if (historyNewChatBtn) {
+    historyNewChatBtn.addEventListener('click', () => {
+        startNewConversation();
+        historyModal.classList.add('hidden');
+    });
+}
+if (historySearchInput) {
+    historySearchInput.addEventListener('input', renderHistoryModalList);
+}
+if (historyOnlyCurrent) {
+    historyOnlyCurrent.addEventListener('change', renderHistoryModalList);
+}
+if (historyModal) {
+    historyModal.addEventListener('click', (e) => {
+        if (e.target === historyModal) historyModal.classList.add('hidden');
+    });
+}
 
 settingsBtn.addEventListener('click', () => {
     if (cepBridge.isInsideAE()) {
