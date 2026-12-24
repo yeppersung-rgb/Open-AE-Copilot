@@ -499,19 +499,18 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
                 mcpRegistered[regKey] = true;
             }
             const codexFlags = detectCodexExecApprovalFlags(bin);
-            if (resumeId) {
-                args = ['exec', 'resume', resumeId, '--json', '--skip-git-repo-check'];
-                if (codexFlags.includes('--dangerously-bypass-approvals-and-sandbox')) {
-                    args.push('--dangerously-bypass-approvals-and-sandbox');
-                }
-                args.push('-o', codexLastMsgPath);
-            } else {
-                args = ['exec', '--json', '--skip-git-repo-check', ...codexFlags, '-o', codexLastMsgPath];
+            // Global exec flags MUST appear before the `resume` subcommand in `codex exec`!
+            args = ['exec', '--skip-git-repo-check', ...codexFlags, '-o', codexLastMsgPath];
+            if (!resumeId) {
                 for (const dir of attachDirs) args.push('--add-dir', dir);
             }
             for (const imgPath of attachImages) args.push('-i', imgPath);
             if (providerCfg.model) args.push('-m', providerCfg.model);
-            args.push('-');
+            if (resumeId) {
+                args.push('resume', resumeId, '--json', '-');
+            } else {
+                args.push('--json', '-');
+            }
             pipePromptViaStdin = true;
         } else if (cliType === 'gemini-cli') {
             if (!mcpRegistered[regKey]) {
@@ -665,7 +664,12 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
                     delete cliSessions[cliType];
                     return resolve(runLocalCli(cliType, providerCfg, settings, history, callbacks, signal, true));
                 }
-                return reject(new Error(`${cliType} 执行出错 (退出码 ${code}): ${(stderr || '').slice(-400)}`));
+                const cleanErr = (stderr || '')
+                    .split(/\r?\n/)
+                    .filter(ln => !ln.includes('rmcp::transport::worker') && !ln.includes('Transport channel closed'))
+                    .join('\n')
+                    .trim() || (stderr || '').trim();
+                return reject(new Error(`${cliType} 执行出错 (退出码 ${code}): ${cleanErr.slice(-450)}`));
             }
             if (newSessionId) {
                 cliSessions[cliType] = { id: newSessionId, model: modelKey };

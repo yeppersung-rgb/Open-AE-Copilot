@@ -31,7 +31,7 @@ class LocalMCPServer {
                 result: {
                     protocolVersion: '2025-03-26',
                     capabilities: { tools: {} },
-                    serverInfo: { name: 'openae-copilot', version: '1.3.0' }
+                    serverInfo: { name: 'openae-copilot', version: '1.3.1' }
                 }
             };
         }
