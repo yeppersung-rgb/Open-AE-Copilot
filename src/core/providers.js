@@ -17,11 +17,31 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { TOOL_DEFINITIONS, FRAMES_OUTPUT_DIR, executeTool } = require('./tools');
-const { checkCliAuthStatus, runCliSync, spawnCli } = require('./settings');
+const { checkCliAuthStatus, runCliSync, saveSettings, spawnCli } = require('./settings');
+const { readCodexLocalModels } = require('./models');
 const { buildAttachmentsTextContext, STAGING_DIR } = require('./attachments');
 const mcpServer = require('./mcpServer');
 
 const MAX_AGENT_STEPS = 18;
+const codexExecFlagsCache = new Map();
+
+function detectCodexExecApprovalFlags(binPath) {
+    if (codexExecFlagsCache.has(binPath)) return [...codexExecFlagsCache.get(binPath)];
+    const res = runCliSync(binPath, ['exec', '--help'], 5000);
+    const helpTxt = `${res.stdout || ''}\n${res.stderr || ''}`;
+    let flags;
+    if (helpTxt.includes('--dangerously-bypass-approvals-and-sandbox')) {
+        flags = ['--dangerously-bypass-approvals-and-sandbox'];
+    } else if (helpTxt.includes('--approve-for-me')) {
+        flags = ['-s', 'workspace-write', '--approve-for-me'];
+    } else if (helpTxt.includes('--full-auto')) {
+        flags = ['--full-auto'];
+    } else {
+        flags = ['-s', 'workspace-write'];
+    }
+    codexExecFlagsCache.set(binPath, flags);
+    return [...flags];
+}
 
 const MCP_CHEATSHEET = [
     'FAST MCP TOOL CHEAT-SHEET (ServerName: "openae-copilot" — call directly without reading schema files first!):',
@@ -478,17 +498,15 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
                 runCliSync(bin, ['mcp', 'add', 'openae-copilot', '--url', mcpUrl], 5000);
                 mcpRegistered[regKey] = true;
             }
+            const codexFlags = detectCodexExecApprovalFlags(bin);
             if (resumeId) {
-                args = ['exec', 'resume', resumeId, '--json', '--skip-git-repo-check', '-o', codexLastMsgPath];
+                args = ['exec', 'resume', resumeId, '--json', '--skip-git-repo-check'];
+                if (codexFlags.includes('--dangerously-bypass-approvals-and-sandbox')) {
+                    args.push('--dangerously-bypass-approvals-and-sandbox');
+                }
+                args.push('-o', codexLastMsgPath);
             } else {
-                args = [
-                    'exec',
-                    '--json',
-                    '--skip-git-repo-check',
-                    '-s', 'workspace-write',
-                    '--approve-for-me',
-                    '-o', codexLastMsgPath
-                ];
+                args = ['exec', '--json', '--skip-git-repo-check', ...codexFlags, '-o', codexLastMsgPath];
                 for (const dir of attachDirs) args.push('--add-dir', dir);
             }
             for (const imgPath of attachImages) args.push('-i', imgPath);
@@ -527,8 +545,11 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
         });
 
         if (pipePromptViaStdin && child.stdin) {
-            child.stdin.write(fullPrompt, 'utf8');
-            child.stdin.end();
+            child.stdin.on('error', () => {});
+            try {
+                child.stdin.write(fullPrompt, 'utf8');
+                child.stdin.end();
+            } catch (_) {}
         }
 
         let lineBuf = '';
@@ -584,7 +605,11 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
 
             // 3. OpenAI Codex CLI (`codex exec --json`)
             if (cliType === 'codex-cli') {
-                if (evt.type === 'item.completed' && evt.item) {
+                if (evt.type === 'error' && evt.message) {
+                    stderr += `${evt.message}\n`;
+                } else if (evt.type === 'turn.failed' && evt.error && evt.error.message) {
+                    stderr += `${evt.error.message}\n`;
+                } else if (evt.type === 'item.completed' && evt.item) {
                     if (evt.item.type === 'agent_message' && evt.item.text) {
                         codexMsgIdx++;
                         accumulatedReply = evt.item.text;
@@ -651,6 +676,26 @@ function runLocalCli(cliType, providerCfg, settings, history, callbacks, signal,
     });
 }
 
+function getCodexFallbackModels(failedModel = '') {
+    const seen = new Set(failedModel ? [failedModel] : []);
+    const cands = [];
+    try {
+        for (const m of readCodexLocalModels()) {
+            if (m.id && !seen.has(m.id)) {
+                seen.add(m.id);
+                cands.push(m.id);
+            }
+        }
+    } catch (_) {}
+    for (const mid of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-luna', 'gpt-6.1-sol']) {
+        if (!seen.has(mid)) {
+            seen.add(mid);
+            cands.push(mid);
+        }
+    }
+    return cands.slice(0, 6);
+}
+
 async function runAgentTurn(settings, history, callbacks = {}, signal) {
     const providerId = settings.activeProvider || 'gemini-cli';
     const providerCfg = settings.providers[providerId] || {};
@@ -665,7 +710,36 @@ async function runAgentTurn(settings, history, callbacks = {}, signal) {
         return runGemini(providerCfg, settings, history, callbacks, signal);
     }
     if (providerId === 'claude-cli' || providerId === 'codex-cli' || providerId === 'gemini-cli') {
-        return runLocalCli(providerId, providerCfg, settings, history, callbacks, signal);
+        try {
+            return await runLocalCli(providerId, providerCfg, settings, history, callbacks, signal);
+        } catch (err) {
+            const msg = String(err && err.message || '');
+            if (providerId === 'codex-cli' && (msg.includes('model_not_in_accessible_catalog') || msg.includes('model_not_found'))) {
+                const mMatch = msg.match(/The '([^']+)' model is not supported/);
+                const rejected = mMatch ? mMatch[1] : String(providerCfg.model || '').trim();
+                let lastErr = err;
+                for (const cand of getCodexFallbackModels(rejected)) {
+                    if (signal && signal.aborted) throw err;
+                    try {
+                        delete cliSessions['codex-cli'];
+                        const res = await runLocalCli(providerId, { ...providerCfg, model: cand }, settings, history, callbacks, signal, true);
+                        try {
+                            settings.providers['codex-cli'] = { ...providerCfg, model: cand };
+                            saveSettings(settings);
+                        } catch (_) {}
+                        return res;
+                    } catch (retryErr) {
+                        lastErr = retryErr;
+                        const rMsg = String(retryErr && retryErr.message || '');
+                        if (!rMsg.includes('model_not_in_accessible_catalog') && !rMsg.includes('model_not_found')) {
+                            throw retryErr;
+                        }
+                    }
+                }
+                throw lastErr;
+            }
+            throw err;
+        }
     }
     throw new Error(`Unsupported provider: ${providerId}`);
 }

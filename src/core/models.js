@@ -5,6 +5,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { CONFIG_DIR, detectCliBinary, runCliSync } = require('./settings');
 
@@ -44,13 +45,13 @@ const PRESET_MODELS = {
         { id: 'claude-opus-4-6', label: 'Claude Opus 4.6' }
     ],
     'codex-cli': [
-        { id: '', label: '默认模型（CLI 自动选择）' },
+        { id: '', label: '默认模型（CLI 自动选择最新）' },
         { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol（推荐主力）' },
-        { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra（旗舰）' },
-        { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
-        { id: 'gpt-6-luna', label: 'GPT-6 Luna（免费/轻量兼容）' },
-        { id: 'gpt-5-codex', label: 'GPT-5 Codex' },
-        { id: 'gpt-5', label: 'GPT-5' }
+        { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra（最强旗舰）' },
+        { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra（前沿旗舰）' },
+        { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra（视觉/均衡）' },
+        { id: 'gpt-6-luna', label: 'GPT-6 Luna（极速省额度）' },
+        { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna（轻量省额度）' }
     ],
     openrouter: [
         { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4 (Anthropic)' },
@@ -134,12 +135,47 @@ function saveModelCache(providerId, list) {
     } catch (_) {}
 }
 
+function readCodexLocalModels() {
+    const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+    const candidates = [
+        path.join(codexHome, 'models_cache.json'),
+        path.join(codexHome, 'models.json')
+    ];
+    for (const file of candidates) {
+        if (!fs.existsSync(file)) continue;
+        try {
+            const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const rawList = Array.isArray(data) ? data : (Array.isArray(data?.models) ? data.models : []);
+            const sortable = [];
+            rawList.forEach((item, idx) => {
+                if (!item || typeof item !== 'object') return;
+                const vis = String(item.visibility || 'list').toLowerCase();
+                if (vis === 'hide' || vis === 'none' || vis === 'hidden') return;
+                const mid = String(item.slug || item.id || item.model || '').trim();
+                if (!mid) return;
+                const prio = typeof item.priority === 'number' ? item.priority : (1000 + idx);
+                const label = String(item.display_name || item.name || mid).trim();
+                sortable.push({ prio, idx, entry: { id: mid, label: `${label}（账号已开通）` } });
+            });
+            if (sortable.length > 0) {
+                sortable.sort((a, b) => (a.prio - b.prio) || (a.idx - b.idx));
+                return sortable.map(x => x.entry);
+            }
+        } catch (_) {}
+    }
+    return [];
+}
+
 /**
  * Returns merged model options [{ id, label }] for a provider (cached live models + presets).
  */
 function getModelsForProvider(providerId) {
     const cache = loadModelCache();
-    const cached = Array.isArray(cache[providerId]) ? cache[providerId] : [];
+    let cached = Array.isArray(cache[providerId]) ? cache[providerId] : [];
+    if (providerId === 'codex-cli') {
+        const localCodex = readCodexLocalModels();
+        if (localCodex.length > 0) cached = [...localCodex, ...cached];
+    }
     const presets = PRESET_MODELS[providerId] || [];
 
     const seen = new Set();
@@ -256,6 +292,7 @@ async function fetchLiveModels(providerId, cfg = {}) {
 module.exports = {
     PRESET_MODELS,
     IMAGE_GEN_MODELS,
+    readCodexLocalModels,
     getModelsForProvider,
     getImageModelsForProvider,
     fetchLiveModels

@@ -128,12 +128,13 @@ function readJsonSafe(filePath) {
 function runCliSync(binPath, args = [], timeoutMs = 5000) {
     const isWinCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(binPath);
     if (isWinCmd) {
-        const quotedArgs = args.map(a => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a)).join(' ');
-        const cmdLine = `""${binPath}" ${quotedArgs}"`;
+        const quotedArgs = args.map(a => ((!a || /[\s"&|<>^]/.test(a)) ? `"${String(a).replace(/"/g, '""')}"` : a)).join(' ');
+        const cmdLine = quotedArgs ? `""${binPath}" ${quotedArgs}"` : `""${binPath}""`;
         return spawnSync('cmd.exe', ['/d', '/s', '/c', cmdLine], {
             encoding: 'utf8',
             timeout: timeoutMs,
-            windowsHide: true
+            windowsHide: true,
+            windowsVerbatimArguments: true
         });
     }
     return spawnSync(binPath, args, {
@@ -150,10 +151,11 @@ function runCliSync(binPath, args = [], timeoutMs = 5000) {
 function spawnCli(binPath, args = [], options = {}) {
     const isWinCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(binPath);
     if (isWinCmd) {
-        const quotedArgs = args.map(a => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a)).join(' ');
-        const cmdLine = `""${binPath}" ${quotedArgs}"`;
+        const quotedArgs = args.map(a => ((!a || /[\s"&|<>^]/.test(a)) ? `"${String(a).replace(/"/g, '""')}"` : a)).join(' ');
+        const cmdLine = quotedArgs ? `""${binPath}" ${quotedArgs}"` : `""${binPath}""`;
         return spawn('cmd.exe', ['/d', '/s', '/c', cmdLine], {
             windowsHide: true,
+            windowsVerbatimArguments: true,
             ...options,
             shell: false
         });
@@ -326,6 +328,11 @@ function loadSettings() {
         if (merged.providers?.['gemini-cli']?.binaryPath === 'gemini') {
             merged.providers['gemini-cli'].binaryPath = 'agy';
         }
+        // Clean up retired old GPT-5 slugs under codex-cli
+        const retiredCodex = new Set(['gpt-5', 'gpt-5-codex', 'gpt-5.2', 'gpt-5.2-codex', 'gpt-5.3-codex', 'gpt-5.4', 'gpt-5.1-codex-mini', 'o4-mini']);
+        if (retiredCodex.has(merged.providers?.['codex-cli']?.model)) {
+            merged.providers['codex-cli'].model = '';
+        }
         // If current activeProvider is an API provider with NO API key configured yet,
         // automatically switch to a logged-in OAuth account if one is ready!
         const active = merged.activeProvider;
@@ -384,7 +391,7 @@ function installCliPackage(cliType, onOutput) {
 
     return new Promise((resolve, reject) => {
         const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-        const child = spawnCli(npmBin, ['install', '-g', meta.pkg]);
+        const child = spawnCli(npmBin, ['install', '-g', `${meta.pkg}@latest`]);
         let logs = '';
         child.stdout.on('data', d => { const s = d.toString(); logs += s; if (onOutput) onOutput(s); });
         child.stderr.on('data', d => { const s = d.toString(); logs += s; if (onOutput) onOutput(s); });
