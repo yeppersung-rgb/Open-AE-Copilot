@@ -908,5 +908,13 @@ syncHeaderUI();
 syncMcpServer();
 refreshCompStatus();
 watchSettingsFile();
+// Background auto-sync live `agy models` catalog on startup so new models (e.g. Helium) appear automatically!
+(async () => {
+    try {
+        const { fetchLiveModels } = require('../core/models');
+        await fetchLiveModels('gemini-cli', settings.providers?.['gemini-cli'] || {});
+        syncHeaderUI();
+    } catch (_) {}
+})();
 setInterval(refreshCompStatus, 5000);
 setInterval(watchSettingsFile, 1200);

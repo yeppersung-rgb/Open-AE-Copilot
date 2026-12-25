@@ -14,23 +14,29 @@ const CACHE_FILE = path.join(CONFIG_DIR, 'models-cache.json');
 const PRESET_MODELS = {
     'gemini-cli': [
         { id: '', label: '默认模型（自动匹配账号额度）' },
-        { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' },
-        { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
-        { id: 'gemini-4-neon-xhigh', label: 'Gemini 4 Neon (XHigh)' },
-        { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon (Low)' },
-        { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (Medium)' },
-        { id: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)' },
-        { id: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon (Low)' },
-        { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium · 免费/通用)' },
-        { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
-        { id: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
-        { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+        { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)' },
+        { id: 'gemini-4-neon-xhigh', label: 'Gemini Neon (XHigh)' },
+        { id: 'gemini-4-neon-medium', label: 'Gemini Neon (Medium)' },
+        { id: 'gemini-4-neon-low', label: 'Gemini Neon (Low)' },
+        { id: 'gemini-4-carbon-medium', label: 'Gemini Carbon (Medium)' },
+        { id: 'gemini-4-carbon-high', label: 'Gemini Carbon (High)' },
+        { id: 'gemini-4-carbon-low', label: 'Gemini Carbon (Low)' },
+        { id: 'gemini-helium-high', label: 'Gemini Helium (High)' },
+        { id: 'gemini-helium-xhigh', label: 'Gemini Helium (XHigh)' },
+        { id: 'gemini-helium-medium', label: 'Gemini Helium (Medium)' },
+        { id: 'gemini-helium-low', label: 'Gemini Helium (Low)' },
+        { id: 'gemini-4-hydrogen-high', label: 'Gemini Hydrogen (High)' },
+        { id: 'gemini-4-hydrogen-xhigh', label: 'Gemini Hydrogen (XHigh)' },
+        { id: 'gemini-4-hydrogen-medium', label: 'Gemini Hydrogen (Medium)' },
+        { id: 'gemini-4-hydrogen-low', label: 'Gemini Hydrogen (Low)' },
         { id: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' },
         { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
-        { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
-        { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
+        { id: 'claude-opus-5-5-low', label: 'Claude Opus 5.5 (Low)' },
         { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
-        { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' }
+        { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+        { id: 'claude-sonnet-5-5-low', label: 'Claude Sonnet 5.5 (Low)' },
+        { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
+        { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' }
     ],
     'claude-cli': [
         { id: '', label: '默认模型（CLI 自动选择）' },
@@ -172,6 +178,17 @@ function readCodexLocalModels() {
 function getModelsForProvider(providerId) {
     const cache = loadModelCache();
     let cached = Array.isArray(cache[providerId]) ? cache[providerId] : [];
+    if (providerId === 'gemini-cli' && cached.length > 0) {
+        const out = [{ id: '', label: '默认模型（自动匹配账号额度）' }];
+        const seenIds = new Set(['']);
+        for (const item of cached) {
+            if (item.id && !seenIds.has(item.id)) {
+                seenIds.add(item.id);
+                out.push(item);
+            }
+        }
+        return out;
+    }
     if (providerId === 'codex-cli') {
         const localCodex = readCodexLocalModels();
         if (localCodex.length > 0) cached = [...localCodex, ...cached];
